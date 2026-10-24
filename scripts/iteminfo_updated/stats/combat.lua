@@ -237,6 +237,8 @@ function Combat.GetBaseDamage(item, data, owner)
 		local on_ground = TheWorld.Map:IsVisualGroundAtPoint(x, y, z)
 		local damage = on_ground and TUNING.TRIDENT.DAMAGE or TUNING.TRIDENT.OCEAN_DAMAGE
 		return damage, damage
+	elseif item.prefab == "king_cane" and (item:HasTag("firestaff") or item:HasTag("icestaff")) then
+		return 0, 0 -- a red or blue gem: prefabs/staff_common.lua SetDamage(0) (the cached copy has no gem)
 	end
 
 	local damage = data.weapon.damage

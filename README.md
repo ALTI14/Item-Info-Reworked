@@ -20,6 +20,12 @@ Version 2.0.0 is a complete rework: every script has been rewritten against the 
 
 Values provided by set bonuses and skills are shown in green; low durability (20% or less) is shown in red.
 
+## What's new in 2.0.5
+
+- **King's Cane:** no damage is shown while a red or blue gem is in it, since those gems turn it into a staff that deals no weapon damage.
+- **King's Cane corruption:** the sanity it drains as it gets corrupted is shown for every player, not only the host.
+- **Maxwell and Wanda:** their shadow item resistance only lowers sanity drains, as in the October 24 game update.
+
 ## What's new in 2.0.4
 
 - **Thermal Stone:** its temperature is shown for every player, not only the host: exact once it changes colour, otherwise the range it is in. A countdown shows how long until it turns grey and stops warming or cooling you, or until its next colour while it charges. It follows nearby fires and other heat sources, the day and night cycle, new days and seasons, the caves and the fumarole area, ice boxes and closed containers.
