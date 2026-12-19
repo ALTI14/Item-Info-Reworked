@@ -60,28 +60,117 @@ local function GetAmbientTemperature(holder)
 	return TheWorld.state.temperature
 end
 
+-- Worn items that make the wearer's own inventory a fridge (heater.equippedheataffectsinventory, endothermic):
+-- the Chilled Amulet (prefabs/amulet.lua blue). Clients can't see heaters, so they go by prefab.
+local INVENTORY_COOLERS = { blueamulet = true }
+
+-- Only game versions with the rewritten components/perishable.lua have this rule (DST mobile is older; its
+-- CalcModifier_Internal, if any, is a stub from another file). Checked only while such an item is worn.
+local function GameCoolsInventory()
+	local ok, Perishable = pcall(require, "components/perishable")
+	local fn = ok and type(Perishable) == "table" and Perishable.CalcModifier_Internal or nil
+	local debug_lib = rawget(_G, "debug")
+	if type(fn) ~= "function" or debug_lib == nil then
+		return false
+	end
+	local info = debug_lib.getinfo(fn, "S")
+	return info ~= nil and type(info.source) == "string" and info.source:find("components/perishable", 1, true) ~= nil
+end
+
+-- perishable.lua CalcModifier_Internal: does something the holder wears cool (true) or warm (false) its
+-- inventory? nil when nothing does.
+local function GetEquippedCooling(item, holder)
+	local inventory = holder.components ~= nil and holder.components.inventory or nil
+	if inventory ~= nil then
+		local fridge = nil
+		for _, v in pairs(inventory.equipslots) do
+			local heater = v ~= item and v.components.heater or nil
+			if heater ~= nil and heater.equippedheataffectsinventory then
+				local heat, carriedmult = heater:GetEquippedHeat()
+				if heat ~= nil then
+					if heater:IsExothermic() then
+						if heat * carriedmult > 0 then
+							return false
+						end
+					elseif heater:IsEndothermic() and heat * carriedmult <= 0 then
+						fridge = true
+					end
+				end
+			end
+		end
+		return fridge
+	end
+	local replica = holder.replica.inventory
+	local equips = replica ~= nil and replica.GetEquips ~= nil and replica:GetEquips() or nil
+	if type(equips) == "table" then
+		for _, v in pairs(equips) do
+			if v ~= item and INVENTORY_COOLERS[v.prefab] then
+				return GameCoolsInventory() or nil
+			end
+		end
+	end
+	return nil
+end
+
+-- Mirrors components/perishable.lua CalcModifier_Internal (rewritten in the Dec 2026 update)
 function Spoilage.GetPerishModifier(item, holder)
+	local perishable = item.components ~= nil and item.components.perishable or nil
+	if perishable ~= nil and perishable.CalcModifier_Internal ~= nil then
+		-- Hosts: the game's own formula
+		local ok, rate = pcall(perishable.CalcModifier_Internal, perishable, holder, GetAmbientTemperature(holder or item))
+		if ok and type(rate) == "number" then
+			return rate
+		end
+	end
+
 	local modifier = 1
 
 	if holder ~= nil then
+		local frozen = item:HasTag("frozen")
 		local live_preserver = holder.components ~= nil and holder.components.preserver or nil
-		local preserver = GetPreserverFn(holder)
-		if live_preserver ~= nil then
-			-- Hosts: the real component, exact for every container including new / modded ones
-			local ok, rate = pcall(live_preserver.GetPerishRateMultiplier, live_preserver, item)
-			modifier = ok and type(rate) == "number" and rate or modifier
-		elseif preserver ~= nil then
-			modifier = preserver(holder, item) or modifier
-		elseif holder:HasTag("fridge") then
-			if item:HasTag("frozen") and not holder:HasTag("nocool") and not holder:HasTag("lowcool") then
-				modifier = TUNING.PERISH_COLD_FROZEN_MULT
+		local preserver = live_preserver ~= nil or GetPreserverFn(holder) ~= nil
+		local fridge, checkequip
+		if preserver then
+			if live_preserver ~= nil then
+				-- Hosts: the real component, exact for every container including new / modded ones
+				local ok, rate = pcall(live_preserver.GetPerishRateMultiplier, live_preserver, item)
+				modifier = ok and type(rate) == "number" and rate or modifier
 			else
-				modifier = TUNING.PERISH_FRIDGE_MULT
+				modifier = GetPreserverFn(holder)(holder, item) or modifier
 			end
-		elseif holder:HasTag("foodpreserver") then
-			modifier = TUNING.PERISH_FOOD_PRESERVER_MULT
-		elseif holder:HasTag("cage") and item:HasTag("small_livestock") then
-			modifier = TUNING.PERISH_CAGE_MULT
+			-- A preserver that cools like a fridge counts as one; one that warms ignores worn coolers
+			-- (needs the holder's heater: hosts only)
+			local heater = holder.components ~= nil and holder.components.heater or nil
+			fridge = modifier <= TUNING.PERISH_FRIDGE_MULT and heater ~= nil and heater:IsEndothermic()
+			checkequip = fridge or not (modifier > 0 and heater ~= nil and heater:IsExothermic())
+		elseif holder:HasTag("fridge") then
+			fridge = true
+			checkequip = false
+		else
+			fridge = false
+			checkequip = true
+		end
+
+		if checkequip then
+			local cooling = GetEquippedCooling(item, holder)
+			if cooling ~= nil then
+				fridge = cooling
+			end
+		end
+
+		if fridge then
+			modifier = math.min(modifier,
+				frozen and not holder:HasTag("nocool") and not holder:HasTag("lowcool") and
+				TUNING.PERISH_COLD_FROZEN_MULT or
+				TUNING.PERISH_FRIDGE_MULT)
+		end
+
+		if not preserver and checkequip then
+			if holder:HasTag("foodpreserver") then
+				modifier = math.min(modifier, TUNING.PERISH_FOOD_PRESERVER_MULT)
+			elseif holder:HasTag("cage") and item:HasTag("small_livestock") then
+				modifier = math.min(modifier, TUNING.PERISH_CAGE_MULT)
+			end
 		end
 
 		if holder:HasTag("spoiler") then
@@ -95,10 +184,10 @@ function Spoilage.GetPerishModifier(item, holder)
 		modifier = modifier * TUNING.PERISH_WET_MULT
 	end
 
-	local temperature = GetAmbientTemperature(holder)
+	local temperature = GetAmbientTemperature(holder or item)
 	if temperature < 0 then
 		if item:HasTag("frozen") then
-			modifier = TUNING.PERISH_COLD_FROZEN_MULT
+			modifier = math.min(modifier, TUNING.PERISH_COLD_FROZEN_MULT)
 		else
 			modifier = modifier * TUNING.PERISH_WINTER_MULT
 		end

@@ -86,6 +86,7 @@ _G.ITEMINFO_UPDATED =
 		margin_h = Config("HORIZONTAL_MARGIN", 100),
 		margin_v = Config("VERTICAL_MARGIN", 100),
 		avoid_backpack = Config("AVOID_BACKPACK", false),
+		avoid_minimap = Config("AVOID_MINIMAP", true),
 
 		-- Simplified Chinese (zh, zhr for WeGame) and Traditional Chinese (zht)
 		chinese = IsChinese(),

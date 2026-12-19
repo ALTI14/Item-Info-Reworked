@@ -66,20 +66,49 @@ end
 --------------------------------------------------------------------------
 -- What the client can see
 
--- Inventory image (prefabs/heatrock.lua UpdateImages: "<skin or heat_rock><band>")
+-- Inventory image (prefabs/heatrock.lua UpdateImages, prefabskin.lua heatrock_init_fn: "<skin or heat_rock><band>").
+-- Clients often don't know the stone's skin name, so the image is matched against every heatrock skin.
+local band_by_image = nil
+local function AddImages(lookup, skin)
+	if type(skin) ~= "string" or lookup.skins[skin] then
+		return
+	end
+	lookup.skins[skin] = true
+	for band = 1, 5 do
+		local name = skin..band..".tex"
+		lookup[name] = band
+		lookup[hash(name)] = band
+	end
+end
+
+local function GetBandLookup()
+	if band_by_image == nil then
+		band_by_image = { skins = {} }
+		AddImages(band_by_image, "heat_rock")
+		local prefab_skins = rawget(_G, "PREFAB_SKINS") -- prefabskins.lua
+		local skins = type(prefab_skins) == "table" and prefab_skins.heatrock or nil
+		if type(skins) == "table" then
+			for _, skin in ipairs(skins) do
+				AddImages(band_by_image, skin)
+			end
+		end
+	end
+	return band_by_image
+end
+
 local function GetHeldBand(item)
 	local inventoryitem = item.replica.inventoryitem
 	local image = inventoryitem ~= nil and inventoryitem:GetImage() or nil
 	if image == nil then
 		return nil
 	end
-	local skin = item:GetSkinName() or "heat_rock"
-	for band = 1, 5 do
-		local name = skin..band..".tex"
-		if image == name or image == hash(name) then
-			return band
-		end
+	local lookup = GetBandLookup()
+	AddImages(lookup, item:GetSkinName()) -- a skin missing from PREFAB_SKINS (e.g. added by a mod)
+	local band = lookup[image]
+	if band == nil and type(image) == "string" then
+		band = tonumber(image:match("([1-5])%.tex$"))
 	end
+	return band
 end
 
 -- Ground animation: AnimState:PlayAnimation(tostring(range))

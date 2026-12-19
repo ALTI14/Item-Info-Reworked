@@ -12,6 +12,8 @@ local IIU = ITEMINFO_UPDATED
 local CFG = IIU.config
 
 local REFRESH_TIME = .2
+local MINIMAP_GAP = 10 -- screen pixels between a minimap and the panel
+local PROBE_OFFSET = 100 -- HUD units, for GetScreenFactor
 local ICON_SIZE = 64
 local CLASSIC = CFG.ui_style == "classic"
 -- Classic uses the original panel's geometry (widgets/iteminfo_equip.lua: ImageSpacing 20, no padding;
@@ -128,6 +130,8 @@ local ItemInfoEquipPanel = Class(Widget, function(self, controls)
 	self.owner = controls.owner
 	self:SetClickable(false)
 	self:SetScale(CFG.equip_scale)
+	self.scale_probe = self:AddChild(Widget("ItemInfoScaleProbe"))
+	self.scale_probe:SetPosition(PROBE_OFFSET, 0, 0)
 
 	self.base_x = -CFG.margin_h
 	self.target_x = self.base_x
@@ -171,9 +175,11 @@ end)
 
 function ItemInfoEquipPanel:Layout()
 	local y = 0
+	local width = 0
 	for _, block in ipairs(self.blocks) do
 		if block.shown then
 			local w, h = block:GetSize()
+			width = math.max(width, w)
 			if CLASSIC then
 				-- Exactly the original stacking (iteminfo_equip_manager.lua OnUpdate + iteminfo_equip.lua
 				-- UpdateChildrenPos, which offset the content by the block position a second time):
@@ -188,6 +194,7 @@ function ItemInfoEquipPanel:Layout()
 			end
 		end
 	end
+	self.content_w, self.content_h = width, y
 end
 
 function ItemInfoEquipPanel:IsSideBackpackOpen()
@@ -200,16 +207,81 @@ function ItemInfoEquipPanel:IsSideBackpackOpen()
 	return overflow ~= nil and overflow:IsOpenedBy(self.owner)
 end
 
+-- Minimap mods (Minimap HUD and its circular forks) add controls.minimap_small with a mapsize.
+-- Returns how far up the panel must move so it sits above the minimap, or 0 when they don't overlap.
+-- Screen pixels per HUD unit that GetScale() leaves out (the HUD roots' proportional scale mode): read from a
+-- probe child at a known offset. 1 when it can't be measured.
+function ItemInfoEquipPanel:GetScreenFactor()
+	local probe = self.scale_probe
+	if probe == nil or not probe.inst:IsValid() then
+		return 1
+	end
+	local own = self:GetScale().x
+	local factor = own > 0 and (probe:GetWorldPosition().x - self:GetWorldPosition().x) / (PROBE_OFFSET * own) or 0
+	return factor > .01 and factor or 1
+end
+
+-- Screen rectangles (centre x, y, half width, half height) of the minimap mods on screen
+function ItemInfoEquipPanel:GetMinimapRects(factor)
+	local rects = {}
+	local controls = self.controls
+	-- Minimap HUD and its forks
+	local small = controls.minimap_small
+	if small ~= nil and small:IsVisible() and type(small.mapsize) == "table" then
+		local pos, scale = small:GetWorldPosition(), small:GetScale()
+		table.insert(rects, { pos.x, pos.y, (small.mapsize.w or 0) / 2 * scale.x * factor, (small.mapsize.h or 0) / 2 * scale.y * factor })
+	end
+	-- Round minimap HUD (a circle; its own screen scale includes the scale mode)
+	local round = controls.rmh_map
+	if round ~= nil and round:IsVisible() and round.user_visible ~= false and type(round.diameter) == "number" then
+		local pos = round:GetWorldPosition()
+		local ok, sx, sy = pcall(round.GetScreenScale, round, pos)
+		if not ok or type(sx) ~= "number" or type(sy) ~= "number" then
+			local scale = round:GetScale()
+			sx, sy = scale.x * factor, scale.y * factor
+		end
+		table.insert(rects, { pos.x, pos.y, round.diameter / 2 * sx, round.diameter / 2 * sy })
+	end
+	return rects
+end
+
+function ItemInfoEquipPanel:GetMinimapOffset(x)
+	local parent = self.parent
+	if not CFG.avoid_minimap or parent == nil or (self.content_h or 0) <= 0 then
+		return 0
+	end
+	local factor = self:GetScreenFactor()
+	local rects = self:GetMinimapRects(factor)
+	if #rects == 0 then
+		return 0
+	end
+	local origin, ps = parent:GetWorldPosition(), parent:GetScale().y * factor
+	-- Panel rectangle on screen at its normal place: right aligned at x, stacked up from margin_v
+	local right = origin.x + x * ps
+	local left = right - self.content_w * CFG.equip_scale * ps
+	local bottom = origin.y + CFG.margin_v * ps
+	local top = bottom + self.content_h * CFG.equip_scale * ps
+	local lift = 0
+	for _, r in ipairs(rects) do
+		local cx, cy, hw, hh = r[1], r[2], r[3], r[4]
+		if not (cx + hw < left or cx - hw > right or cy + hh < bottom or cy - hh > top) then
+			lift = math.max(lift, (cy + hh + MINIMAP_GAP - bottom) / ps)
+		end
+	end
+	return lift
+end
+
 function ItemInfoEquipPanel:UpdateBackpackOffset()
 	local x = self.base_x
 	if CFG.avoid_backpack and self:IsSideBackpackOpen() then
 		x = math.min(x, -BACKPACK_CLEARANCE)
 	end
-	if x ~= self.target_x then
-		self.target_x = x
+	local y = CFG.margin_v + self:GetMinimapOffset(x)
+	if x ~= self.target_x or math.abs(y - (self.target_y or CFG.margin_v)) > 1 then
+		self.target_x, self.target_y = x, y
 		local pos = self:GetPosition()
 		self:CancelMoveTo()
-		self:MoveTo(pos, Vector3(x, CFG.margin_v, 0), .15)
+		self:MoveTo(pos, Vector3(x, y, 0), .15)
 	end
 end
 

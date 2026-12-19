@@ -109,6 +109,13 @@ local function CanEat(owner, item)
 	return false
 end
 
+-- Food a regular player (FOODGROUP.OMNI) eats, but this character's diet doesn't allow, e.g. meat for
+-- Wurt (prefabs/wurt.lua SetDiet({ VEGETARIAN }, ...)): with "Food you refuse" on it is shown as refused.
+local function IsOmniFood(item)
+	local omni = FOODGROUP.OMNI
+	return type(omni) == "table" and type(omni.types) == "table" and ItemHasFoodtype(item, omni.types)
+end
+
 local function PrefersToEat(owner, item)
 	if item.prefab == "winter_food4" then -- fruitcake, refused by every player
 		return false
@@ -283,6 +290,9 @@ function Food.Compute(item, data, owner)
 	else
 		can_eat = edible ~= nil and CanEat(owner, item)
 		refused = can_eat and not PrefersToEat(owner, item)
+	end
+	if not can_eat and CFG.show_refused_food and (edible ~= nil or live ~= nil) and IsOmniFood(item) then
+		can_eat, refused = true, true
 	end
 	if not can_eat or (refused and not CFG.show_refused_food) then
 		return nil

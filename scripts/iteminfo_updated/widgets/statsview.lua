@@ -145,6 +145,11 @@ function StatsView:SetRows(rows)
 				end
 				built.text_w = built.text:GetRegionSize()
 			end
+			local tint = cell.icon_tint or WHITE
+			if built.tint ~= tint then
+				built.tint = tint
+				built.icon:SetTint(tint[1], tint[2], tint[3], tint[4])
+			end
 			x = x + built.icon_size + (built.text ~= nil and style.icon_gap + built.text_w or 0)
 		end
 		row_widths[r] = x

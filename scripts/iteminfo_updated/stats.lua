@@ -75,6 +75,7 @@ local TEXT = CFG.chinese and
 local COLOUR_NEGATIVE = { 1, .6, .6, 1 }
 local COLOUR_FAVORITE = { 1, .82, .35, 1 }
 local COLOUR_DISABLED = { .6, .6, .6, 1 }
+local ICON_DISABLED = { .45, .45, .45, 1 } -- icon tint next to greyed (refused) values
 local COLOUR_LOW = { 1, .45, .4, 1 }
 local COLOUR_BONUS = { .55, 1, .55, 1 } -- set bonuses and skills
 
@@ -121,8 +122,8 @@ local function FormatTime(t)
 	return string.format("%d:%02d", mins, secs)
 end
 
-local function Cell(icon, text, colour)
-	return { atlas = icon[1], tex = icon[2], text = text, colour = colour }
+local function Cell(icon, text, colour, icon_tint)
+	return { atlas = icon[1], tex = icon[2], text = text, colour = colour, icon_tint = icon_tint }
 end
 
 -- Icons for "against lunar / shadow creatures" (bonus damage, resistance), deliberately different
@@ -152,7 +153,7 @@ local function AddFoodRows(rows, item, data, owner)
 	local function Add(icon, value, highlight)
 		if math.abs(value) >= .05 then
 			local colour = (refused and COLOUR_DISABLED) or (value < 0 and COLOUR_NEGATIVE) or highlight or nil
-			table.insert(row, Cell(icon, FormatNumber(value), colour))
+			table.insert(row, Cell(icon, FormatNumber(value), colour, refused and ICON_DISABLED or nil))
 		end
 	end
 	Add(ICONS.hunger, hunger, favorite and COLOUR_FAVORITE or nil)
@@ -168,7 +169,7 @@ local function AddFoodRows(rows, item, data, owner)
 
 	if edible ~= nil and edible.temperaturedelta ~= 0 and edible.temperatureduration > 0 then
 		local icon = edible.temperaturedelta > 0 and ICONS.heat or ICONS.cold
-		table.insert(rows, { Cell(icon, FormatNumber(edible.temperatureduration)..TEXT.seconds, refused and COLOUR_DISABLED or nil) })
+		table.insert(rows, { Cell(icon, FormatNumber(edible.temperatureduration)..TEXT.seconds, refused and COLOUR_DISABLED or nil, refused and ICON_DISABLED or nil) })
 	end
 end
 

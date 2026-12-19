@@ -49,7 +49,8 @@ local FIRES =
 
 local FIXED =
 {
-	dragonflyfurnace = { Exo(115) },           -- prefabs/dragonfurnace.lua (also the salad furnace)
+	dragonflyfurnace = { Exo(115) },           -- prefabs/dragonfurnace.lua
+	saladfurnace = { Exo(115) },               -- prefabs/dragonfurnace.lua saladfurnacefn: its own prefab
 	lava_pond = { Exo(500) },                  -- prefabs/lava_pond.lua
 	stafflight = { Exo(100) },                 -- prefabs/stafflight.lua: Star Caller's Staff (dwarf star)
 	emberlight = { Exo(100) },                 -- Willow's ember star

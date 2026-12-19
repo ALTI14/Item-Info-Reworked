@@ -20,6 +20,14 @@ Version 2.0.0 is a complete rework: every script has been rewritten against the 
 
 Values provided by set bonuses and skills are shown in green; low durability (20% or less) is shown in red.
 
+## What's new in 2.0.6
+
+- **Thermal Stone skins:** the temperature now shows for every skin, not only the default stone.
+- **Wurt:** with "Food you refuse" on, meat and other food she can't eat now shows its stats greyed out, like vegetables for Wigfrid. Food you refuse now has its icons greyed too, not only the numbers.
+- **Minimap mods:** new setting "Move for minimap" (on by default). The equipped items panel moves up when a minimap sits under it (Minimap HUD, Round minimap HUD and other circular minimaps).
+- **Chilled Amulet:** food in your inventory now spoils at fridge speed while you wear it, matching the December game update (PC).
+- **Salad Furnace:** its heat is now counted for Thermal Stone temperatures.
+
 ## What's new in 2.0.5
 
 - **King's Cane:** no damage is shown while a red or blue gem is in it, since those gems turn it into a staff that deals no weapon damage.
@@ -64,6 +72,7 @@ All options are available from the mod's configuration screen. Notable settings 
 - **UI style:** *Reworked* (default) or *Classic*, the look of the original mod.
 - **Controller tooltip:** when the tooltip is shown with a controller while the inventory is closed: *Always* (default), *With item name* or *Inventory open*.
 - **Toggle key:** an optional key to show or hide the tooltips and the equipment panel in game (disabled by default).
+- **Move for minimap:** moves the equipped items panel up when a minimap mod sits under it (on by default).
 - **Shown info:** enable or disable food, spoilage, combat, clothing and durability information individually.
 - **Use with Insight / Show Me:** when set to *No*, the mod disables itself on servers running Insight, Show Me or Show Me (中文) to avoid duplicate information.
 

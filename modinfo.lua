@@ -10,7 +10,7 @@ end
 name = T("Item Info Reworked", "物品信息 重制版 (Item Info Reworked)")
 description = T("Made by Alti", "由 Alti 制作")
 author = "Alti"
-version = "2.0.5"
+version = "2.0.6"
 icon_atlas = "item_info.xml"
 icon = "item_info.tex"
 forumthread = ""
@@ -225,6 +225,9 @@ configuration_options =
 	YesNo("AVOID_BACKPACK", T("Move for backpack", "为背包让位"),
 		T("Move the panel left while a backpack is open on the side of the screen (not used with the integrated backpack layout).",
 			"背包在屏幕侧边打开时将面板左移（使用整合背包布局时无效）。"), false),
+	YesNo("AVOID_MINIMAP", T("Move for minimap", "为小地图让位"),
+		T("Move the panel up when a minimap mod (Minimap HUD, Circular Minimap) is under it. Or use the margins above.",
+			"小地图模组（Minimap HUD、圆形小地图）位于面板处时将面板上移。也可使用上方的边距设置。"), true),
 
 	Header("Other", "其他"),
 	{
